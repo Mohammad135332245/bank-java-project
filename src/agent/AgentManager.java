@@ -16,6 +16,8 @@ public class AgentManager {
     // and they shouldn't change after that, that's why final was used.
     private final ExecutorService creatorPool;
     private final ExecutorService loanPool;
+    // The scheduler is an alarm clock for your bank: it runs a piece of code at set times,
+    // without anyone asking.
     private final ScheduledExecutorService scheduler;
     // BlockingQueue stores the requests, and if there are none, the agent thread sleeps while it waits.
     // It doesn't stop waiting: as soon as a request is added, the queue wakes the agent up, and the agent takes it.
