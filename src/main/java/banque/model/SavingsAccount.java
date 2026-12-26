@@ -39,4 +39,11 @@ public class SavingsAccount extends Account {
     public void setWithdrawalsThisMonth(int withdrawalsThisMonth) {
         this.withdrawalsThisMonth = withdrawalsThisMonth;
     }
+    @Override
+    public boolean canWithdraw(BigDecimal amount) {
+        if (amount.compareTo(BigDecimal.ZERO) <= 0) {
+            return false;
+        }
+        return getBalance().compareTo(amount) >= 0 && getWithdrawalsThisMonth() <getMaxWithdrawalsPerMonth() ;
+    }
 }

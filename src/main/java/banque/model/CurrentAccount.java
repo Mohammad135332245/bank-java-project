@@ -19,4 +19,12 @@ public class CurrentAccount extends Account {
     public void setOverdraftLimit(BigDecimal overdraftLimit) {
         this.overdraftLimit = overdraftLimit;
     }
+
+    @Override
+    public boolean canWithdraw(BigDecimal amount) {
+        if (amount.compareTo(BigDecimal.ZERO) <= 0) {
+            return false;
+        }
+        return getBalance().add(getOverdraftLimit()).compareTo(amount) >= 0;
+    }
 }
