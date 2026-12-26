@@ -21,6 +21,7 @@ public class Client {
         this.monthlySalary = monthlySalary;
         this.failedAttempts = failedAttempts;
     }
+
     public long getId() {
         return id;
     }

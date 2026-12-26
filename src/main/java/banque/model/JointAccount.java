@@ -32,7 +32,7 @@ public class JointAccount extends Account {
 
     @Override
     public boolean canWithdraw(BigDecimal amount) {
-        if (amount.compareTo(BigDecimal.ZERO) <= 0) {
+        if (getStatus() != AccountStatus.ACTIVE || amount.compareTo(BigDecimal.ZERO) <= 0) {
             return false;
         }
         return getBalance().compareTo(amount) >= 0 && getWithdrawnToday().add(amount).compareTo(getDailyLimit()) <= 0 ;
