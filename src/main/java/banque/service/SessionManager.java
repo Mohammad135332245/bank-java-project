@@ -1,6 +1,6 @@
-package service;
+package banque.service;
 
-import dao.ClientDao;
+import banque.dao.ClientDao;
 import java.util.concurrent.Semaphore;
 
 public class SessionManager {

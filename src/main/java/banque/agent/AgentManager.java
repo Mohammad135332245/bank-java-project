@@ -1,7 +1,7 @@
-package agent;
+package banque.agent;
 
-import model.AccountRequest;
-import model.LoanRequest;
+import banque.model.AccountRequest;
+import banque.model.LoanRequest;
 
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ExecutorService;

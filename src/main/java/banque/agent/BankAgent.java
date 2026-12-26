@@ -1,4 +1,4 @@
-package agent;
+package banque.agent;
 
 import java.util.concurrent.BlockingQueue;
 

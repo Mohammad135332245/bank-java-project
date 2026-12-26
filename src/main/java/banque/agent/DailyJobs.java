@@ -1,4 +1,4 @@
-package agent;
+package banque.agent;
 
 // Automatic tasks that run on a timer (via ScheduledExecutorService in AgentManager),
 // instead of waiting for a client to trigger them.

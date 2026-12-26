@@ -1,4 +1,4 @@
-package model;
+package banque.model;
 
 // Shows what stage a client request is currently in.
 public enum RequestStatus {
