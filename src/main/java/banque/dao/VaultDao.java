@@ -22,12 +22,12 @@ public class VaultDao {
         }
     }
 
-    public void updateCash(Connection c, BigDecimal delta) {
-        try {
-            try (PreparedStatement ps = c.prepareStatement("UPDATE vault SET cash = cash + ? WHERE id = 1")) {
-                ps.setBigDecimal(1, delta);
-                ps.executeUpdate();
-            }
+    public boolean updateCash(Connection c, BigDecimal delta) {
+        String sql = "UPDATE vault SET cash = cash + ? WHERE id = 1 AND cash + ? >= 0";
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setBigDecimal(1, delta);
+            ps.setBigDecimal(2, delta);
+            return ps.executeUpdate() == 1;
         } catch (SQLException e) {
             throw new RuntimeException("Erreur updateCash", e);
         }
