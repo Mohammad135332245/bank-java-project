@@ -108,5 +108,36 @@ public class AccountDao {
             return ps.executeUpdate() == 1;
         }
     }
+    /**
+     * Retrait atomique : verifie les regles ET retire l'argent en UNE seule requete.
+     * Deux threads (ou deux consoles) ne peuvent pas rendre le solde invalide.
+     * @return true si le retrait est fait, false s'il est refuse
+     */
+    public boolean withdrawAtomic(Connection c, long id, BigDecimal amount) throws SQLException {
+        String sql = """
+                UPDATE account
+                SET balance = balance - ?,
+                    withdrawals_this_month = CASE WHEN type = 'SAVINGS'
+                        THEN COALESCE(withdrawals_this_month, 0) + 1
+                        ELSE withdrawals_this_month END,
+                    withdrawn_today = CASE WHEN type = 'JOINT'
+                        THEN COALESCE(withdrawn_today, 0) + ?
+                        ELSE withdrawn_today END
+                WHERE id = ?
+                  AND status = 'ACTIVE'
+                  AND balance + COALESCE(overdraft_limit, 0) >= ?
+                  AND (type <> 'SAVINGS' OR COALESCE(withdrawals_this_month, 0) < max_withdrawals)
+                  AND (type <> 'JOINT' OR COALESCE(withdrawn_today, 0) + ? <= daily_limit)
+                """;
+
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setBigDecimal(1, amount);   // balance - ?
+            ps.setBigDecimal(2, amount);   // withdrawn_today + ?
+            ps.setLong(3, id);             // id = ?
+            ps.setBigDecimal(4, amount);   // solde + decouvert >= ?
+            ps.setBigDecimal(5, amount);   // plafond journalier
+            return ps.executeUpdate() == 1;
+        }
+    }
 
 }
