@@ -146,27 +146,25 @@ public class RequestDao {
     //@return the hydrated Request instance
     //@throws SQLException if a column read fails
     
-    private Request mapRow(ResultSet rs) throws SQLException {
-        long id = rs.getLong("id");
-        String type = rs.getString("type");
-       
+   private Request mapRow(Connection c, ResultSet rs) throws SQLException {
+    long id = rs.getLong("id");
+    String type = rs.getString("type");
+    long clientId = rs.getLong("client_id");
 
-        // TODO: replace null Client/CurrentAccount with real lookups once ClientDao/AccountDao are merged.
-        Client client = null;
+    Client client = clientDao.findById(c, clientId); // replace null
 
-        Request request;
-        if ("ACCOUNT".equals(type)) {
-            AccountType accountType = AccountType.valueOf(rs.getString("account_type"));
-            request = new AccountRequest(id, client, accountType, rs.getBigDecimal("initial_deposit"));
-        } else {
-            CurrentAccount account = null;
-            request = new LoanRequest(id, client, account, rs.getBigDecimal("amount"), rs.getInt("months"));
-        }
-
-        request.setStatus(RequestStatus.valueOf(rs.getString("status")));
-        request.setHandledBy(rs.getString("handled_by"));
-     
-   
-        return request;
+    Request request;
+    if ("ACCOUNT".equals(type)) {
+        AccountType accountType = AccountType.valueOf(rs.getString("account_type"));
+        request = new AccountRequest(id, client, accountType, rs.getBigDecimal("initial_deposit"));
+    } else {
+        long accountId = rs.getLong("account_id");
+        CurrentAccount account = (CurrentAccount) accountDao.findById(c, accountId); // replace null
+        request = new LoanRequest(id, client, account, rs.getBigDecimal("amount"), rs.getInt("months"));
     }
+
+    request.setStatus(RequestStatus.valueOf(rs.getString("status")));
+    request.setHandledBy(rs.getString("handled_by"));
+    return request;
+}
 }

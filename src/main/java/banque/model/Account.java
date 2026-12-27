@@ -53,4 +53,6 @@ public abstract class Account {
     public ReentrantLock getLock() {
         return lock;
     }
+
+    public abstract boolean canWithdraw(BigDecimal amount);
 }

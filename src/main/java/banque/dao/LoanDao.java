@@ -56,19 +56,21 @@ public class LoanDao {
              ResultSet rs = stmt.executeQuery()) {
 
             while (rs.next()) {
-                // TODO: replace null Client/CurrentAccount with real lookups once merged.
-                Client client = null;
-                CurrentAccount account = null;
+             long clientId = rs.getLong("client_id");
+             long accountId = rs.getLong("account_id");
 
-                Loan loan = new Loan(
-                        rs.getLong("id"),
-                        client,
-                        account,
-                        rs.getBigDecimal("principal"),
-                        rs.getBigDecimal("annual_rate")
-                );
-                loan.setRemaining(rs.getBigDecimal("remaining"));
-                loans.add(loan);
+             Client client = clientDao.findById(c, clientId); // replace null
+             CurrentAccount account = (CurrentAccount) accountDao.findById(c, accountId); // replace null
+
+            Loan loan = new Loan(
+             rs.getLong("id"),
+             client,
+             account,
+             rs.getBigDecimal("principal"),
+             rs.getBigDecimal("annual_rate")
+            );
+             loan.setRemaining(rs.getBigDecimal("remaining"));
+             loans.add(loan);
             }
         } catch (SQLException e) {
             throw new RuntimeException("Failed to load active loans", e);
