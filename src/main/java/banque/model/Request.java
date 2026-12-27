@@ -36,4 +36,5 @@ public abstract class Request {
     public void setHandledBy(String handledBy) { this.handledBy = handledBy; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
 }

@@ -44,7 +44,7 @@ public class RequestDao {
                 stmt.setString(3, ar.getStatus().name());
                 stmt.setString(4, ar.getHandledBy());
                 stmt.setTimestamp(5, Timestamp.valueOf(ar.getCreatedAt()));
-                stmt.setString(6, ar.getAccountType().name());
+                stmt.setString(6, ar.getType().name());
                 stmt.setBigDecimal(7, ar.getInitialDeposit());
                 stmt.setNull(8, java.sql.Types.BIGINT);
                 stmt.setNull(9, java.sql.Types.DECIMAL);
@@ -89,7 +89,7 @@ public class RequestDao {
         try {
             String sql = "UPDATE request SET status = ?, handled_by = ? WHERE id = ? AND status = ?";
             try (PreparedStatement stmt = c.prepareStatement(sql)) {
-                stmt.setString(1, RequestStatus.IN_PROGRESS.name());
+                stmt.setString(1, RequestStatus.VALIDATED.name());
                 stmt.setString(2, agent);
                 stmt.setLong(3, id);
                 stmt.setString(4, RequestStatus.PENDING.name());
