@@ -95,5 +95,18 @@ public class AccountDao {
         return accounts;
 
 }
+    public boolean deposit(Connection c, long id, BigDecimal amount) throws SQLException {
+        String sql = """
+                UPDATE account
+                SET balance = balance + ?
+                WHERE id = ? AND status = 'ACTIVE'
+                """;
+
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setBigDecimal(1, amount);
+            ps.setLong(2, id);
+            return ps.executeUpdate() == 1;
+        }
+    }
 
 }
