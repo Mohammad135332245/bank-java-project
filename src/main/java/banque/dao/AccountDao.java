@@ -139,5 +139,23 @@ public class AccountDao {
             return ps.executeUpdate() == 1;
         }
     }
+    /**
+     * Ajoute un mois d'interets a tous les comptes epargne actifs.
+     * Appelee par DailyJobs (un passage = un mois).
+     * @return le nombre de comptes qui ont recu des interets
+     */
+    public int addInterestToSavings(Connection c) throws SQLException {
+        String sql = """
+                UPDATE account
+                SET balance = balance + ROUND(balance * interest_rate / 12, 2)
+                WHERE type = 'SAVINGS'
+                  AND status = 'ACTIVE'
+                  AND balance > 0
+                """;
+
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
+            return ps.executeUpdate();
+        }
+    }
 
 }
