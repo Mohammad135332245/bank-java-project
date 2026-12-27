@@ -8,10 +8,8 @@ import java.sql.SQLException;
 
 public class VaultDao {
 
-    public BigDecimal getCash() {
-        Connection c = null;
+    public BigDecimal getCash(Connection c) {
         try {
-            c = Db.borrow();
             try (PreparedStatement ps = c.prepareStatement("SELECT cash FROM vault WHERE id = 1");
                  ResultSet rs = ps.executeQuery()) {
                 if (!rs.next()) {
@@ -21,29 +19,17 @@ public class VaultDao {
             }
         } catch (SQLException e) {
             throw new RuntimeException("Erreur getCash", e);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new RuntimeException("Thread interrompu", e);
-        } finally {
-            Db.giveBack(c);
         }
     }
 
-    public void updateCash(BigDecimal delta) {
-        Connection c = null;
+    public void updateCash(Connection c, BigDecimal delta) {
         try {
-            c = Db.borrow();
             try (PreparedStatement ps = c.prepareStatement("UPDATE vault SET cash = cash + ? WHERE id = 1")) {
                 ps.setBigDecimal(1, delta);
                 ps.executeUpdate();
             }
         } catch (SQLException e) {
             throw new RuntimeException("Erreur updateCash", e);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new RuntimeException("Thread interrompu", e);
-        } finally {
-            Db.giveBack(c);
         }
     }
 }

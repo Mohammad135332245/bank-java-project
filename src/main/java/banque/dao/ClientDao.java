@@ -9,10 +9,8 @@ import java.sql.SQLException;
 
 public class ClientDao {
 
-    public Client findByLogin(String login) {
-        Connection c = null;
+    public Client findByLogin(Connection c, String login) {
         try {
-            c = Db.borrow();
             try (PreparedStatement ps = c.prepareStatement("SELECT * FROM client WHERE login = ?")) {
                 ps.setString(1, login);
                 try (ResultSet rs = ps.executeQuery()) {
@@ -21,18 +19,11 @@ public class ClientDao {
             }
         } catch (SQLException e) {
             throw new RuntimeException("Erreur findByLogin", e);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new RuntimeException("Thread interrompu", e);
-        } finally {
-            Db.giveBack(c);
         }
     }
 
-    public Client findById(long id) {
-        Connection c = null;
+    public Client findById(Connection c, long id) {
         try {
-            c = Db.borrow();
             try (PreparedStatement ps = c.prepareStatement("SELECT * FROM client WHERE id = ?")) {
                 ps.setLong(1, id);
                 try (ResultSet rs = ps.executeQuery()) {
@@ -41,18 +32,11 @@ public class ClientDao {
             }
         } catch (SQLException e) {
             throw new RuntimeException("Erreur findById", e);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new RuntimeException("Thread interrompu", e);
-        } finally {
-            Db.giveBack(c);
         }
     }
 
-    public void updateFailedAttempts(long id, int n) {
-        Connection c = null;
+    public void updateFailedAttempts(Connection c, long id, int n) {
         try {
-            c = Db.borrow();
             try (PreparedStatement ps = c.prepareStatement("UPDATE client SET failed_attempts = ? WHERE id = ?")) {
                 ps.setInt(1, n);
                 ps.setLong(2, id);
@@ -60,11 +44,6 @@ public class ClientDao {
             }
         } catch (SQLException e) {
             throw new RuntimeException("Erreur updateFailedAttempts", e);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new RuntimeException("Thread interrompu", e);
-        } finally {
-            Db.giveBack(c);
         }
     }
 
