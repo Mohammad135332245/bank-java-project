@@ -26,7 +26,12 @@ public class RequestDao {
 
     // Layer 1 (JVM): prevents duplicate threads in this process from racing on the same ID.
     private final Set<Long> claimingIds = ConcurrentHashMap.newKeySet();
-
+    
+    //Inserts a new AccountRequest or LoanRequest into the request table.
+    //@param c active database connection managed by the caller
+    //@param r the request to persist
+    //@return the auto-generated request ID
+ 
     public long save(Connection c, Request r) {
         String sql = "INSERT INTO request (type, client_id, status, handled_by, created_at, "
                    + "account_type, initial_deposit, account_id, amount, months) "
@@ -68,7 +73,12 @@ public class RequestDao {
             throw new RuntimeException("Failed to save request", e);
         }
     }
-
+   // Atomically claims a pending request for an agent using a two-layer guard:
+   //an in-JVM in-flight set and a conditional SQL UPDATE.
+   // @param c active database connection managed by the caller
+   // @param id ID of the request to claim
+   // @param agent identifier of the agent claiming the request
+   // @return true if this call successfully claimed the request, false otherwise
     public boolean claim(Connection c, long id, String agent) {
         if (!claimingIds.add(id)) {
             return false;
@@ -87,7 +97,11 @@ public class RequestDao {
             claimingIds.remove(id);
         }
     }
-
+    
+    // Updates the workflow status of an existing request.
+    //@param c active database connection managed by the caller
+    // @param id ID of the request to update
+    //@param s the new status to set
     public void updateStatus(Connection c, long id, RequestStatus s) {
         String sql = "UPDATE request SET status = ? WHERE id = ?";
 
@@ -99,7 +113,10 @@ public class RequestDao {
             throw new RuntimeException("Failed to update status for request " + id, e);
         }
     }
-
+    //Retrieves all pending requests, sorted oldest-first by creation timestamp.
+    //@param c active database connection managed by the caller
+    //@return list of pending Request objects
+ 
     public List<Request> findPending(Connection c) {
         String sql = "SELECT * FROM request WHERE status = 'PENDING'";
         List<Request> results = new ArrayList<>();
@@ -113,7 +130,8 @@ public class RequestDao {
         } catch (SQLException e) {
             throw new RuntimeException("Failed to load pending requests", e);
         }
-
+        // RequestDao.findPending(Connection c) method,
+        // it tells Java how to sort createdAt dates without crashing if any of them are null:
         return results.stream()
                 .filter(req -> req.getStatus() == RequestStatus.PENDING)
                 .sorted(Comparator.comparing(
@@ -122,7 +140,12 @@ public class RequestDao {
                 ))
                 .collect(Collectors.toList());
     }
-
+   
+    //Maps a ResultSet row from the request table to an AccountRequest or LoanRequest.
+    //@param rs positioned ResultSet row
+    //@return the hydrated Request instance
+    //@throws SQLException if a column read fails
+    
     private Request mapRow(ResultSet rs) throws SQLException {
         long id = rs.getLong("id");
         String type = rs.getString("type");

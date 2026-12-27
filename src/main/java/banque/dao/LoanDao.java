@@ -16,7 +16,11 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 public class LoanDao {
-
+   // Saves a brand-new approved loan 
+   // into the loan table and returns its database-generated ID.
+   // @param c active database connection managed by the caller
+   // @param l the loan to persist
+   //@return the auto-generated loan ID
     public long save(Connection c, Loan l) {
         String sql = "INSERT INTO loan (client_id, account_id, principal, remaining, annual_rate) "
                    + "VALUES (?, ?, ?, ?, ?)";
@@ -40,7 +44,10 @@ public class LoanDao {
             throw new RuntimeException("Failed to save loan", e);
         }
     }
-
+    //Fetches every loan that hasn't been paid off yet, 
+    //sorted from biggest balance to smallest.
+    //@param c active database connection managed by the caller
+    //@return list of active Loan objects
     public List<Loan> findActive(Connection c) {
         String sql = "SELECT * FROM loan WHERE remaining > 0";
         List<Loan> loans = new ArrayList<>();
@@ -72,7 +79,12 @@ public class LoanDao {
                 .sorted(Comparator.comparing(Loan::getRemaining).reversed())
                 .collect(Collectors.toList());
     }
-
+   //Updates how much money is still owed 
+   //on a specific loan after a client makes a payment.
+   //@param c active database connection managed by the caller
+   //@param id ID of the loan to update
+   //@param remaining the new remaining balance
+ 
     public void updateRemaining(Connection c, long id, BigDecimal remaining) {
         String sql = "UPDATE loan SET remaining = ? WHERE id = ?";
 
