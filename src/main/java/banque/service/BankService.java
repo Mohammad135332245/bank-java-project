@@ -59,14 +59,16 @@ public class BankService {
             return result(done, reason, balance);
 
         } catch (SQLException e) {
-            // Erreur de la base de données
-            throw new RuntimeException("Erreur pendant le dépôt", e);
+            // Erreur de la base de données : on répond par un refus au lieu de planter.
+            // Rien n'a été validé (pas de commit) : giveBack annule tout avec un rollback.
+            return result(false, "Erreur base de données : " + e.getMessage(), null);
         } catch (InterruptedException e) {
             // Le thread a été interrompu pendant qu'il attendait une connexion
             Thread.currentThread().interrupt();
             return result(false, "Opération interrompue", null);
         } finally {
             // 9. Toujours rendre la connexion ; si pas de commit, tout est annulé
+
             Db.giveBack(c);
         }
     }
