@@ -1,6 +1,8 @@
 package banque.model;
 
 import java.math.BigDecimal;
+import java.math.MathContext;
+import java.math.RoundingMode;
 
 // Represents an actual approved loan that the client has to pay back over time.
 public class Loan {
@@ -37,4 +39,28 @@ public class Loan {
     public void setRemaining(BigDecimal remaining) { this.remaining = remaining; }
 
     public BigDecimal getAnnualRate() { return annualRate; }
+
+    // Monthly payment of the loan (annuity formula). annualRate is a decimal: 0.06 = 6 %.
+    public BigDecimal monthlyPayment(int months) {
+        if (months <= 0) {
+            throw new IllegalArgumentException("months doit être supérieur à 0");
+        }
+
+        // monthly rate = annual rate / 12
+        BigDecimal monthlyRate = annualRate.divide(BigDecimal.valueOf(12), MathContext.DECIMAL128);
+
+        // rate of 0: simply divide the principal by the number of months
+        if (monthlyRate.compareTo(BigDecimal.ZERO) == 0) {
+            return principal.divide(BigDecimal.valueOf(months), 2, RoundingMode.HALF_UP);
+        }
+
+        // f = (1 + r) to the power n
+        BigDecimal f = BigDecimal.ONE.add(monthlyRate).pow(months, MathContext.DECIMAL128);
+
+        // payment = principal * r * f / (f - 1)
+        BigDecimal payment = principal.multiply(monthlyRate).multiply(f)
+                .divide(f.subtract(BigDecimal.ONE), MathContext.DECIMAL128);
+
+        return payment.setScale(2, RoundingMode.HALF_UP);
+    }
 }

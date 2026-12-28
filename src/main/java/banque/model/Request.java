@@ -11,7 +11,7 @@ public abstract class Request {
     // Not final because an agent updates the status and writes their name here when handling it.
     protected RequestStatus status;
     protected String handledBy;
-    protected final LocalDateTime createdAt;
+    protected LocalDateTime createdAt;
 
     public Request(long id, Client client) {
         this.id = id;
@@ -36,4 +36,5 @@ public abstract class Request {
     public void setHandledBy(String handledBy) { this.handledBy = handledBy; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
 }
