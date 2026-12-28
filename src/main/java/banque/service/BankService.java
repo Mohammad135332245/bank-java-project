@@ -79,11 +79,18 @@ public class BankService {
 
     // Retrait : la console et les bots appellent cette fonction
     public OpResult withdraw(Session s, long accountId, BigDecimal amount) {
-        return withdrawOperation(s, accountId, amount, TransactionType.WITHDRAWAL);
+        return withdrawOperation(s, accountId, amount, TransactionType.WITHDRAWAL, null);
+    }
+
+    public OpResult payBill(Session s, long accountId, String biller, BigDecimal amount) {
+        if (biller == null || biller.isBlank()) {
+            return result(false, "Facturier manquant", null);
+        }
+        return withdrawOperation(s, accountId, amount, TransactionType.BILL, "Facture : " + biller);
     }
 
     // Le vrai travail, partagé avec payBill (seul le type change : WITHDRAWAL ou BILL)
-    private OpResult withdrawOperation(Session s, long accountId, BigDecimal amount, TransactionType type) {
+    private OpResult withdrawOperation(Session s, long accountId, BigDecimal amount, TransactionType type, String note) {
 
         // 1. Refuser un montant vide, nul ou négatif
         if (amount == null || amount.signum() <= 0) {
@@ -108,7 +115,7 @@ public class BankService {
             // 5. Vérifier la règle en Java (raison précise), puis retirer dans la base (sûr entre threads)
             Account account = accountDao.findById(c, accountId);
             boolean done;
-            String reason = null;
+            String reason = note;
             if (!account.canWithdraw(amount)) {
                 done = false;
                 reason = refusalReason(account, amount);
