@@ -73,17 +73,16 @@ public class BankService {
             return result(false, "Opération interrompue", null);
         } finally {
             // 9. Toujours rendre la connexion ; si pas de commit, tout est annulé
-
             Db.giveBack(c);
         }
     }
-
 
     // Retrait : la console et les bots appellent cette fonction
     public OpResult withdraw(Session s, long accountId, BigDecimal amount) {
         return withdrawOperation(s, accountId, amount, TransactionType.WITHDRAWAL, null);
     }
 
+    // Paiement de facture : un retrait avec le nom du facturier
     public OpResult payBill(Session s, long accountId, String biller, BigDecimal amount) {
         if (biller == null || biller.isBlank()) {
             return result(false, "Facturier manquant", null);
