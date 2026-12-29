@@ -15,6 +15,8 @@ import banque.model.SavingsAccount;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.util.Comparator;
+import java.util.List;
 
 public class BankService {
 
@@ -163,7 +165,48 @@ public class BankService {
         }
         return "Solde insuffisant";
     }
+    // Les comptes du client connecté
+    public List<Account> myAccounts(Session s) {
+        Connection c = null;
+        try {
+            c = Db.borrow();
+            return accountDao.findByOwner(c, s.client().getId());
+        } catch (SQLException e) {
+            throw new RuntimeException("Impossible de lire les comptes", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return List.of();
+        } finally {
+            Db.giveBack(c);
+        }
+    }
 
+    // L'historique d'un compte du client, du plus récent au plus ancien
+    public List<Transaction> history(Session s, long accountId) {
+        Connection c = null;
+        try {
+            c = Db.borrow();
+
+            // Stream : le compte appartient-il au client ?
+            boolean owner = accountDao.findByOwner(c, s.client().getId()).stream()
+                    .anyMatch(a -> a.getId() == accountId);
+            if (!owner) {
+                throw new SecurityException("Ce compte n'est pas le vôtre");
+            }
+
+            // Stream : trier par date, la plus récente en premier
+            return transactionDao.findByAccount(c, accountId).stream()
+                    .sorted(Comparator.comparing(Transaction::getCreatedAt).reversed())
+                    .toList();
+        } catch (SQLException e) {
+            throw new RuntimeException("Impossible de lire l'historique", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return List.of();
+        } finally {
+            Db.giveBack(c);
+        }
+    }
     // Petite fonction pour créer la réponse avec le nom du thread
     private OpResult result(boolean success, String reason, BigDecimal balance) {
         return new OpResult(success, reason, Thread.currentThread().getName(), balance);
