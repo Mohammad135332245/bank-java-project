@@ -21,6 +21,7 @@ public class BankService {
     // Les outils pour parler à la base : les comptes et l'historique
     private final AccountDao accountDao = new AccountDao();
     private final TransactionDao transactionDao = new TransactionDao();
+    private final AccountLocks accountLocks = new AccountLocks();
 
     // s = le client connecté, accountId = son compte, amount = la somme à déposer
     public OpResult deposit(Session s, long accountId, BigDecimal amount) {
@@ -164,8 +165,109 @@ public class BankService {
         return "Solde insuffisant";
     }
 
-    // Petite fonction pour créer la réponse avec le nom du thread
+    
     private OpResult result(boolean success, String reason, BigDecimal balance) {
         return new OpResult(success, reason, Thread.currentThread().getName(), balance);
     }
+    
+   public OpResult transfer(Session s, long fromId, long toId, BigDecimal amount) {
+    // 1. Validate inputs early so we don't waste a database connection
+    if (fromId == toId) {
+        return result(false, "Cannot transfer to the same account", null);
+    }
+    if (amount == null || amount.signum() <= 0) {
+        return result(false, "Montant invalide", null);
+    }
+
+    // Declared outside try so we can safely unlock and return the connection in finally
+    Connection c = null;
+    Account from = null;
+    Account to = null;
+    boolean locked = false;
+
+    try {
+        // 2. Take a free database connection from the pool (waits if all are busy)
+        c = Db.borrow();
+
+        // 3. Security check: make sure the logged-in client actually owns the source account from session
+        boolean owner = accountDao.findByOwner(c, s.client().getId()).stream()
+                .anyMatch(a -> a.getId() == fromId);
+        if (!owner) {
+            return result(false, "Ce compte n'est pas le vôtre", null);
+        }
+
+        // 4. Load both Account objects (needed for lockBoth and refusalReason)
+        from = accountDao.findById(c, fromId);
+        to = accountDao.findById(c, toId);
+        if (from == null || to == null) {
+            return result(false, "Compte introuvable", null);
+        }
+
+        // 5. Lock both accounts in Java memory so no other thread touches them at the same time
+        //    (lockBoth always locks the smaller ID first to prevent deadlocks, with a 2s timeout)
+        locked = accountLocks.lockBoth(from, to);
+        if (!locked) {
+            return result(false, "Compte occupé, veuillez réessayer", null);
+        }
+
+        // 6. Start an "all or nothing" SQL transaction (nothing is saved until commit())
+        c.setAutoCommit(false);
+
+        //    Lock both rows in the database too (in ascending ID order) for multi-process safety
+        accountDao.lockInOrder(c, fromId, toId);
+
+        //    Re-read the source account now that it's locked, so we have the freshest balance
+        //     because a modification could happen 
+        from = accountDao.findById(c, fromId);
+
+        boolean done;
+        String reason = null;
+        TransactionStatus status;
+
+        // 7. Check rules in Java first (to give a clear reason), then execute withdraw + deposit
+        // each account have specific rules to follow
+        if (!from.canWithdraw(amount)) {
+            done = false;
+            reason = refusalReason(from, amount);
+        // withdraw from the account that send the money and check 
+        } else if (!accountDao.withdrawAtomic(c, fromId, amount)) {
+            done = false;
+            reason = "Refusé : le solde a changé pendant l'opération";
+        //deposit in account  where he want and check 
+        } else if (!accountDao.deposit(c, toId, amount)) {
+            // If destination is inactive/missing, undo the withdrawal we just did
+            done = false;
+            reason = "Compte destination inactif";
+            c.rollback();
+        } else {
+            done = true;
+        }
+
+        status = done ? TransactionStatus.SUCCESS : TransactionStatus.REFUSED;
+
+        // 8. Save the transfer attempt (whether SUCCESS or REFUSED) to the history table
+        transactionDao.save(c, new Transaction(
+                TransactionType.TRANSFER, fromId, toId, amount, status, reason));
+
+        // 9. Read the updated source balance and permanently save everything together
+        BigDecimal balance = accountDao.findById(c, fromId).getBalance();
+        c.commit();
+
+        return result(done, reason, balance);
+
+    } catch (SQLException e) {
+        // Any SQL error returns a clean refusal (Db.giveBack will roll back uncommitted changes)
+        return result(false, "Erreur base de données : " + e.getMessage(), null);
+    } catch (InterruptedException e) {
+        // Restore the thread's interrupt flag if it was interrupted while waiting
+        Thread.currentThread().interrupt();
+        return result(false, "Opération interrompue", null);
+    } finally {
+        // 10. Always clean up: unlock only if we locked, and always return the connection
+        if (locked) {
+            accountLocks.unlockBoth(from, to);
+        }
+        Db.giveBack(c);
+    }
+}
 }
