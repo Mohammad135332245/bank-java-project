@@ -50,6 +50,16 @@ public class AgentManager {
 
     public BlockingQueue<LoanRequest> getLoanQueue() { return loanQueue; }
 
+    // Lance les agents : 3 pour les comptes, 2 pour les prêts
+    public void start() {
+        for (int i = 1; i <= 3; i++) {
+            creatorPool.execute(new CreatorAgent("creator-" + i, accountQueue));
+        }
+        for (int i = 1; i <= 2; i++) {
+            loanPool.execute(new LoanAgent("loan-" + i, loanQueue));
+        }
+    }
+
     // Stops all pools cleanly when the program finishes.
     public void shutdown() {
         creatorPool.shutdown();
