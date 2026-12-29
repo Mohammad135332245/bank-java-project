@@ -1,7 +1,9 @@
 package banque.service;
 
+import banque.agent.AgentManager;
 import banque.dao.AccountDao;
 import banque.dao.Db;
+import banque.dao.RequestDao;
 import banque.dao.TransactionDao;
 import banque.model.OpResult;
 import banque.model.Session;
@@ -15,8 +17,21 @@ import banque.model.SavingsAccount;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.SQLException;
+import banque.agent.AgentManager;
+import banque.dao.RequestDao;
+import banque.model.AccountRequest;
+import banque.model.AccountType;
+import banque.model.CurrentAccount;
+import banque.model.LoanRequest;
 
 public class BankService {
+
+    private final RequestDao requestDao = new RequestDao();
+    private final AgentManager agentManager;
+
+    public BankService(AgentManager agentManager) {
+        this.agentManager = agentManager;
+    }
 
     // Les outils pour parler à la base : les comptes et l'historique
     private final AccountDao accountDao = new AccountDao();
@@ -168,4 +183,77 @@ public class BankService {
     private OpResult result(boolean success, String reason, BigDecimal balance) {
         return new OpResult(success, reason, Thread.currentThread().getName(), balance);
     }
+
+    // Demande d'ouverture de compte : on l'enregistre, un agent la traitera plus tard
+    public OpResult requestAccount(Session s, AccountType type, BigDecimal initialDeposit) {
+        // 1. Refuser une demande incomplète
+        if (type == null) {
+            return result(false, "Type de compte manquant", null);
+        }
+        if (initialDeposit == null || initialDeposit.signum() < 0) {
+            return result(false, "Dépôt initial invalide", null);
+        }
+
+        Connection c = null;
+        try {
+            c = Db.borrow();
+            // 3. Enregistrer la demande (id = 0 : c'est MySQL qui donne le vrai id)
+            long id = requestDao.save(c, new AccountRequest(0, s.client(), type, initialDeposit));
+            // 4. Mettre la demande avec son vrai id dans la file : un agent se réveille
+            agentManager.getAccountQueue().add(new AccountRequest(id, s.client(), type, initialDeposit));
+            return result(true, "Demande de compte envoyée (n° " + id + ")", null);
+
+        } catch (SQLException e) {
+            return result(false, "Erreur base de données : " + e.getMessage(), null);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return result(false, "Opération interrompue", null);
+        } finally {
+            Db.giveBack(c);
+        }
+    }
+
+    public OpResult requestLoan(Session s, long accountId, BigDecimal amount, int months) {
+
+        if (amount == null || amount.signum() <= 0) {
+            return result(false, "Montant invalide", null);
+        }
+        if (months <= 0) {
+            return result(false, "Durée invalide", null);
+        }
+
+        Connection c = null;
+        try {
+            c = Db.borrow();
+
+            boolean owner = accountDao.findByOwner(c, s.client().getId()).stream()
+                    .anyMatch(a -> a.getId() == accountId);
+            if (!owner) {
+                return result(false, "Ce compte n'est pas le vôtre", null);
+            }
+
+            // 4. Le crédit est versé sur un compte courant actif
+            Account account = accountDao.findById(c, accountId);
+            if (!(account instanceof CurrentAccount current)) {
+                return result(false, "Il faut un compte courant", null);
+            }
+            if (current.getStatus() != AccountStatus.ACTIVE) {
+                return result(false, "Compte inactif", null);
+            }
+            // 5. Enregistrer la demande, puis la mettre dans la file avec son vrai id
+            long id = requestDao.save(c, new LoanRequest(0, s.client(), current, amount, months));
+            agentManager.getLoanQueue().add(new LoanRequest(id, s.client(), current, amount, months));
+            // 6. Répondre au client sans attendre l'agent
+            return result(true, "Demande de crédit envoyée (n° " + id + ")", null);
+        } catch (SQLException e) {
+            return result(false, "Erreur base de données : " + e.getMessage(), null);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return result(false, "Opération interrompue", null);
+        } finally {
+            Db.giveBack(c);
+        }
+    }
+
+
 }
