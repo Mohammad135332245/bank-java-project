@@ -8,6 +8,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 // Manages all the thread pools and queues that keep the bank's agents running.
 public class AgentManager {
@@ -60,7 +61,45 @@ public class AgentManager {
         }
     }
 
+    // ===================== Membre 4 =====================
+
+    // Dépose une demande d'ouverture de compte dans la file des CreatorAgent
+    public void submit(AccountRequest request) {
+        if (request == null) {
+            throw new IllegalArgumentException("Demande vide");
+        }
+        accountQueue.add(request);
+    }
+
+    // Dépose une demande de prêt dans la file des LoanAgent
+    public void submit(LoanRequest request) {
+        if (request == null) {
+            throw new IllegalArgumentException("Demande vide");
+        }
+        loanQueue.add(request);
+    }
+
+    // Programme DailyJobs toutes les 30 secondes (1 "mois" en mode démo)
+    public void scheduleDailyJobs() {
+        scheduleDailyJobs(30, TimeUnit.SECONDS);
+    }
+
+    // Même chose, avec une période choisie (utile pour les tests)
+    public void scheduleDailyJobs(long period, TimeUnit unit) {
+        DailyJobs jobs = new DailyJobs(this);              // this = cet AgentManager
+        scheduler.scheduleAtFixedRate(() -> {
+            System.out.println("[" + Thread.currentThread().getName() + "] DailyJobs : debut");
+            try {
+                jobs.run();
+            } catch (Throwable t) {                          // Throwable : attrape aussi les Error
+                // Si une erreur s'échappait de run(), le scheduler arrêterait DailyJobs pour toujours
+                System.err.println("[DailyJobs] Erreur : " + t);
+            }
+        }, period, period, unit);
+    }
+
     // Stops all pools cleanly when the program finishes.
+    // (sera corrigée à l'étape suivante : les agents bloqués dans take() ne s'arrêtent pas)
     public void shutdown() {
         creatorPool.shutdown();
         loanPool.shutdown();
