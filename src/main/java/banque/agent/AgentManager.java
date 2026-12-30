@@ -98,11 +98,30 @@ public class AgentManager {
         }, period, period, unit);
     }
 
-    // Stops all pools cleanly when the program finishes.
-    // (sera corrigée à l'étape suivante : les agents bloqués dans take() ne s'arrêtent pas)
+
+    // Arrête proprement le réveil et tous les agents, puis attend qu'ils aient fini
     public void shutdown() {
-        creatorPool.shutdown();
-        loanPool.shutdown();
-        scheduler.shutdown();
+        // 1. Le réveil d'abord : plus aucun DailyJobs ne sera lancé
+        scheduler.shutdownNow();
+
+        // 2. Interrompre les agents : ils dorment dans take() et ne s'arrêteraient jamais seuls
+        creatorPool.shutdownNow();
+        loanPool.shutdownNow();
+
+        // 3. Attendre qu'ils aient vraiment terminé (au maximum 5 secondes par pool)
+        try {
+            boolean fini = scheduler.awaitTermination(5, TimeUnit.SECONDS);
+            fini = creatorPool.awaitTermination(5, TimeUnit.SECONDS) && fini;
+            fini = loanPool.awaitTermination(5, TimeUnit.SECONDS) && fini;
+
+            if (fini) {
+                System.out.println("[AgentManager] Tous les agents sont arretes");
+            } else {
+                System.err.println("[AgentManager] Certains threads ne se sont pas arretes a temps");
+            }
+        } catch (InterruptedException e) {
+            // Le thread qui arrête la banque a lui-même été interrompu
+            Thread.currentThread().interrupt();
+        }
     }
 }
