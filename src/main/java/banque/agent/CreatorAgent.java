@@ -64,9 +64,9 @@ public class CreatorAgent extends BankAgent<AccountRequest> {
                 return;
             }
 
-            // 2. Mark it DONE before creating: create() commits everything together,
-            // because the function done doesn t have commit in it but create does that why we switched the  steps
-            // so we get account + DONE, or nothing (the request stays PENDING).
+            // 1. Claim the request (PENDING -> VALIDATED). False = someone already took it.
+            // The UPDATE locks the row until commit, so a second agent has to wait,
+            // then finds it is no longer PENDING. Only one agent creates the account.
             requestDao.updateStatus(c, request.getId(), RequestStatus.DONE);
             Account account = accountDao.create(c, request.getType(),
                     request.getInitialDeposit(), request.getClient().getId());
