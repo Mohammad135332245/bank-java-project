@@ -8,6 +8,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 // Manages all the thread pools and queues that keep the bank's agents running.
 public class AgentManager {
@@ -60,10 +61,67 @@ public class AgentManager {
         }
     }
 
-    // Stops all pools cleanly when the program finishes.
+    // ===================== Membre 4 =====================
+
+    // Dépose une demande d'ouverture de compte dans la file des CreatorAgent
+    public void submit(AccountRequest request) {
+        if (request == null) {
+            throw new IllegalArgumentException("Demande vide");
+        }
+        accountQueue.add(request);
+    }
+
+    // Dépose une demande de prêt dans la file des LoanAgent
+    public void submit(LoanRequest request) {
+        if (request == null) {
+            throw new IllegalArgumentException("Demande vide");
+        }
+        loanQueue.add(request);
+    }
+
+    // Programme DailyJobs toutes les 30 secondes (1 "mois" en mode démo)
+    public void scheduleDailyJobs() {
+        scheduleDailyJobs(30, TimeUnit.SECONDS);
+    }
+
+    // Même chose, avec une période choisie (utile pour les tests)
+    public void scheduleDailyJobs(long period, TimeUnit unit) {
+        DailyJobs jobs = new DailyJobs(this);              // this = cet AgentManager
+        scheduler.scheduleAtFixedRate(() -> {
+            System.out.println("[" + Thread.currentThread().getName() + "] DailyJobs : debut");
+            try {
+                jobs.run();
+            } catch (Throwable t) {                          // Throwable : attrape aussi les Error
+                // Si une erreur s'échappait de run(), le scheduler arrêterait DailyJobs pour toujours
+                System.err.println("[DailyJobs] Erreur : " + t);
+            }
+        }, period, period, unit);
+    }
+
+
+    // Arrête proprement le réveil et tous les agents, puis attend qu'ils aient fini
     public void shutdown() {
-        creatorPool.shutdown();
-        loanPool.shutdown();
-        scheduler.shutdown();
+        // 1. Le réveil d'abord : plus aucun DailyJobs ne sera lancé
+        scheduler.shutdownNow();
+
+        // 2. Interrompre les agents : ils dorment dans take() et ne s'arrêteraient jamais seuls
+        creatorPool.shutdownNow();
+        loanPool.shutdownNow();
+
+        // 3. Attendre qu'ils aient vraiment terminé (au maximum 5 secondes par pool)
+        try {
+            boolean fini = scheduler.awaitTermination(5, TimeUnit.SECONDS);
+            fini = creatorPool.awaitTermination(5, TimeUnit.SECONDS) && fini;
+            fini = loanPool.awaitTermination(5, TimeUnit.SECONDS) && fini;
+
+            if (fini) {
+                System.out.println("[AgentManager] Tous les agents sont arretes");
+            } else {
+                System.err.println("[AgentManager] Certains threads ne se sont pas arretes a temps");
+            }
+        } catch (InterruptedException e) {
+            // Le thread qui arrête la banque a lui-même été interrompu
+            Thread.currentThread().interrupt();
+        }
     }
 }
