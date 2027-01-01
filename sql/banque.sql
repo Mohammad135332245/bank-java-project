@@ -72,6 +72,7 @@ CREATE TABLE loan (
     principal   DECIMAL(15,2) NOT NULL,
     remaining   DECIMAL(15,2) NOT NULL,
     annual_rate DECIMAL(5,4)  NOT NULL,
+    months      INT           NOT NULL DEFAULT 12,
     FOREIGN KEY (client_id)  REFERENCES client(id),
     FOREIGN KEY (account_id) REFERENCES account(id)
 );

@@ -26,7 +26,7 @@ public class LoanDao {
      * @return the auto-generated loan ID
      */
     public long save(Connection c, Loan l) throws SQLException {
-        String sql = "INSERT INTO loan (client_id, account_id, principal, remaining, annual_rate) VALUES (?, ?, ?, ?, ?)";
+        String sql = "INSERT INTO loan (client_id, account_id, principal, remaining, annual_rate, months) VALUES (?, ?, ?, ?, ?, ?)";
 
         try (PreparedStatement stmt = c.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             stmt.setLong(1, l.getClient().getId());
@@ -34,6 +34,7 @@ public class LoanDao {
             stmt.setBigDecimal(3, l.getPrincipal());
             stmt.setBigDecimal(4, l.getRemaining());
             stmt.setBigDecimal(5, l.getAnnualRate());
+            stmt.setInt(6, l.getMonths());
 
             stmt.executeUpdate();
             try (ResultSet keys = stmt.getGeneratedKeys()) {
@@ -69,6 +70,7 @@ public class LoanDao {
                         rs.getBigDecimal("annual_rate")
                 );
                 loan.setRemaining(rs.getBigDecimal("remaining"));
+                loan.setMonths(rs.getInt("months"));
                 loans.add(loan);
             }
         }
