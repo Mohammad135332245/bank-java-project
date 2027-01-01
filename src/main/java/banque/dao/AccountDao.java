@@ -160,6 +160,24 @@ public class AccountDao {
         }
     }
     /**
+     * Remet a zero les compteurs de retraits : le nombre du mois (epargne)
+     * et le total du jour (joint). Appelee par DailyJobs.
+     * @return le nombre de lignes touchees
+     */
+    public int resetWithdrawalCounters(Connection c) throws SQLException {
+        String sql = """
+                UPDATE account
+                SET withdrawals_this_month = CASE WHEN type = 'SAVINGS'
+                        THEN 0 ELSE withdrawals_this_month END,
+                    withdrawn_today = CASE WHEN type = 'JOINT'
+                        THEN 0 ELSE withdrawn_today END
+                """;
+
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
+            return ps.executeUpdate();
+        }
+    }
+    /**
      * Cree un compte ET le relie a son proprietaire, dans une seule transaction.
      * @return le compte cree (avec son id et son numero ACC-xxxx)
      */

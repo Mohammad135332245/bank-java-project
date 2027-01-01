@@ -41,6 +41,7 @@ public class DailyJobs implements Runnable {
     @Override
     public void run() {
         // Each job is protected: an exception escaping run() would stop the scheduler silently.
+        safely("resetCounters", this::resetCounters);
         safely("applyInterest", this::applyInterest);
         safely("collectLoanPayments", this::collectLoanPayments);
         safely("recoverStuckRequests", this::recoverStuckRequests);
@@ -52,6 +53,22 @@ public class DailyJobs implements Runnable {
             job.run();
         } catch (Exception e) {
             System.err.println(name + ": " + e);
+        }
+    }
+
+    // Resets the withdrawal limits. In the demo, one pass of DailyJobs = one month,
+    // so the daily limit of joint accounts is reset at the same time.
+    private void resetCounters() {
+        Connection c = null;
+        try {
+            c = Db.borrow();
+            accountDao.resetWithdrawalCounters(c);
+        } catch (SQLException e) {
+            System.err.println("resetCounters: " + e.getMessage());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } finally {
+            Db.giveBack(c);
         }
     }
 
