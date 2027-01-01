@@ -40,6 +40,13 @@ public class Loan {
 
     public BigDecimal getAnnualRate() { return annualRate; }
 
+    // Duration of the loan in months (12 if not set).
+    private int months = 12;
+
+    public int getMonths() { return months; }
+
+    public void setMonths(int months) { this.months = months; }
+
     // Monthly payment of the loan (annuity formula). annualRate is a decimal: 0.06 = 6 %.
     public BigDecimal monthlyPayment(int months) {
         if (months <= 0) {
